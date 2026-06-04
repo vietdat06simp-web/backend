@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Nhắc Việc (Có Đăng Nhập)</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    <style>
+        :root {
+            --primary: #4F46E5; /* Xanh chàm hiện đại */
+            --bg: #F3F4F6;      /* Xám nền */
+            --card: #FFFFFF;    /* Trắng tinh */
+            --text: #1F2937;    /* Đen xám dễ đọc */
+            --danger: #EF4444;  /* Đỏ cảnh báo */
+        }
+
+        /* Khung nền tổng thể */
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            background-color: var(--bg);
+            color: var(--text);
+            max-width: 450px; 
+            margin: 0 auto; 
+            padding: 20px 15px; 
+            box-sizing: border-box;
+        }
+
+        /* Khu vực Đăng nhập */
+        #userInfo { color: var(--primary); }
+        #btnLogin, #btnLogout {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* Lột xác thẻ fieldset thành Card hiện đại */
+        fieldset { 
+            background: var(--card);
+            border: none;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        legend b {
+            font-size: 1.2rem;
+            color: var(--primary);
+        }
+
+        /* Chuẩn hóa các ô nhập liệu */
+        input[type="text"], input[type="datetime-local"], select {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0 15px 0 !important;
+            border: 1px solid #D1D5DB;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        /* Hiệu ứng khi bấm vào ô nhập liệu */
+        input:focus, select:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+        }
+
+        /* Nút Lưu công việc */
+        #btnAdd {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 5px;
+        }
+        #btnAdd:hover { background-color: #4338CA; }
+
+        /* Làm đẹp từng thẻ công việc (Task Item) */
+        .task-item { 
+            background: var(--card);
+            display: flex; 
+            align-items: center; 
+            margin-top: 12px; 
+            padding: 16px; 
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: none;
+        }
+
+        /* Bo tròn và làm mịn thanh màu ưu tiên */
+        .priority-1 { border-left: 6px solid var(--danger); }
+        .priority-2 { border-left: 6px solid #F59E0B; }
+        .priority-3 { border-left: 6px solid #10B981; }
+
+        /* Hiệu ứng khi tích hoàn thành */
+        .completed { opacity: 0.7; }
+        .completed span b { 
+            text-decoration: line-through; 
+            color: #9CA3AF; 
+        }
+
+        .task-info { margin-left: 15px; flex-grow: 1; }
+        
+        /* Chỉnh Checkbox to ra để dễ bấm trên mobile */
+        input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .deadline-text { font-size: 13px; color: #6B7280; }
+
+        /* Chỉnh lại nút Xóa cho vuông vắn */
+        button[id^="del-"] {
+            border-radius: 8px !important;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .popup-overlay {
+            position: fixed; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6); /* Nền đen mờ */
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            z-index: 9999; /* Luôn nổi lên trên cùng */
+        }
+        .popup-content {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 16px;
+            text-align: center;
+            width: 80%;
+            max-width: 350px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Hiệu ứng nảy lên */
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        #btnClosePopup {
+            background-color: var(--primary);
+            color: white; border: none; padding: 12px 20px;
+            border-radius: 8px; font-weight: bold; 
+            width: 100%; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div style="margin-bottom: 15px; text-align: right;">
+        <span id="userInfo" style="margin-right: 10px; font-weight: bold;"></span>
+        <button id="btnLogin">Đăng nhập Google</button>
+        <button id="btnLogout" style="display: none;">Đăng xuất</button>
+        <button id="btnEnablePush" style="display: none; background: #10B981; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; margin-left: 10px; font-weight: bold;">Bật Thông Báo</button>
+    </div>
+
+    <fieldset id="taskForm" style="display: none;">
+        <legend><b>Thêm việc cần làm</b></legend>
+        <input type="text" id="taskTitle" placeholder="Tên công việc..." style="width: 90%; margin-bottom: 10px;" required><br>
+        
+        <label>Ưu tiên:</label>
+        <select id="taskPriority" style="margin-bottom: 10px;">
+            <option value="1">Cao</option>
+            <option value="2">Trung bình</option>
+            <option value="3">Thấp</option>
+        </select><br>
+
+        <label for="Danh mục:"></label>
+        <select id="taskCategory" style="margin-bottom: 10px;">
+            <option value="Học tập (TOEIC, Lập trình)">Học tập (TOEIC, Lập trình)</option>
+            <option value="Quỹ ăn chung">Quỹ ăn chung (Đi chợ, nấu nướng)</option>
+            <option value="Dự án cá nhân">Dự án cá nhân</option>
+            <option value="Khác">Khác</option>
+        </select><br>
+
+        <label>Thời gian nhắc:</label>
+        <input type="datetime-local" id="taskDeadline" style="margin-bottom: 10px;"><br>
+
+        <button id="btnAdd">Lưu công việc</button>
+    </fieldset>
+
+    <div id="alarmPopup" class="popup-overlay" style="display: none;">
+        <audio id="alarmSound" src="alarm.mp3" preload="auto"></audio>
+        <div class="popup-content">
+            <h2 style="color: var(--danger); margin-top: 0; font-size: 24px;">⏰ ĐẾN GIỜ!</h2>
+            <p id="popupTaskName" style="font-size: 18px; font-weight: bold; margin-bottom: 20px;"></p>
+            <button onclick="closePopup()" id="btnClosePopup">Đã hiểu & Đóng</button>
+        </div>
+    </div>
+
+    <h3 id="listTitle" style="display: none;">Danh sách công việc</h3>
+    <div id="taskList"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        // Bổ sung 'where' để lọc dữ liệu
+        import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, onSnapshot, updateDoc, doc, deleteDoc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        // Nạp thư viện Authentication
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+        import {
+            getMessaging,
+            getToken,
+            onMessage
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBv9Xkaa9iTitG4kcLZFxI52TvW68FhLXo",
+            authDomain: "myrenderapp-9627c.firebaseapp.com",
+            projectId: "myrenderapp-9627c",
+            storageBucket: "myrenderapp-9627c.firebasestorage.app",
+            messagingSenderId: "236613401578",
+            appId: "1:236613401578:web:84b3e33a781db4e0069093"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = initializeFirestore(app, {
+            localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})
+        });
+
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+
+        const messaging = getMessaging(app);
+
+        let tasksArray = []; 
+        let currentUser = null; // Biến lưu trữ người dùng hiện tại
+        let unsubscribeSnapshot = null; // Biến để ngắt kết nối database khi đăng xuất
+
+        if ("Notification" in window && Notification.permission !== "granted") {
+            Notification.requestPermission();
+        }
+
+        // --- XỬ LÝ ĐĂNG NHẬP / ĐĂNG XUẤT ---
+        document.getElementById('btnLogin').addEventListener('click', () => signInWithPopup(auth, provider));
+        document.getElementById('btnLogout').addEventListener('click', () => signOut(auth));
+
+        // Theo dõi trạng thái người dùng
+        onAuthStateChanged(auth, async(user) => {
+            if (user) {
+                // Đã đăng nhập
+                currentUser = user;
+                document.getElementById('userInfo').innerText = "Chào, " + user.displayName;
+                document.getElementById('btnLogin').style.display = 'none';
+                document.getElementById('btnLogout').style.display = 'inline-block';
+                document.getElementById('taskForm').style.display = 'block';
+                document.getElementById('listTitle').style.display = 'block';
+                
+                loadUserTasks(); // Tải dữ liệu của riêng người này
+                
+                // --- THAY THẾ KHỐI TRY...CATCH CŨ BẰNG ĐOẠN NÀY ---
+                if (Notification.permission !== 'granted') {
+                    // Nếu chưa có quyền, hiện nút để người dùng tự bấm
+                    document.getElementById('btnEnablePush').style.display = 'inline-block';
+                } else {
+                    // Nếu đã cấp quyền từ trước, ngầm lấy Token
+                    getAndSaveToken(); 
+                }
+
+                // Đón thông báo nảy lên ngay cả khi ĐANG MỞ APP
+                onMessage(messaging, (payload) => {
+                    alert("⏰ BÁO THỨC TỪ SERVER TỚI:\n" + payload.notification.body);
+                });
+                // --------------------------------------------------
+
+                onMessage(messaging, (payload) => {
+                    alert("⏰ BÁO THỨC TỪ SERVER TỚI:\n" + payload.notification.body);
+                });
+            } else {
+                // Chưa đăng nhập
+                currentUser = null;
+                document.getElementById('userInfo').innerText = "";
+                document.getElementById('btnLogin').style.display = 'inline-block';
+                document.getElementById('btnLogout').style.display = 'none';
+                document.getElementById('taskForm').style.display = 'none';
+                document.getElementById('listTitle').style.display = 'none';
+                document.getElementById('taskList').innerHTML = ''; // Xóa danh sách trên màn hình
+                
+                if (unsubscribeSnapshot) unsubscribeSnapshot(); // Ngừng lắng nghe database
+            }
+        });
+
+        // --- TẢI VÀ LỌC DỮ LIỆU ---
+        function loadUserTasks() {
+            // Chỉ truy vấn những công việc có uid trùng với uid của người đang đăng nhập
+            const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
+
+            unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                const taskList = document.getElementById('taskList');
+                taskList.innerHTML = ''; 
+                tasksArray = []; 
+
+                snapshot.forEach((docSnap) => {
+                    tasksArray.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // Sắp xếp ưu tiên (1 -> 2 -> 3) bằng Javascript thay vì bắt Firestore cấu hình Index phức tạp
+                tasksArray.sort((a, b) => a.priority - b.priority);
+
+                tasksArray.forEach((task) => {
+                    const taskDiv = document.createElement('div');
+                    taskDiv.className = `task-item priority-${task.priority} ${task.is_completed ? 'completed' : ''}`;
+                    
+                    taskDiv.innerHTML = `
+                        <input type="checkbox" ${task.is_completed ? 'checked' : ''} id="check-${task.id}">
+                        <div class="task-info">
+                            <span><b>${task.title}</b></span><br>
+                            <span style="font-size: 11px; background: #eee; padding: 2px 5px; border-radius: 3px;">${task.category || 'Khác'}</span>
+                            <span class="deadline-text">Hạn: ${task.deadline ? task.deadline.replace('T', ' ') : 'Không đặt'}</span>
+                        </div>
+                        <button id="del-${task.id}" style="margin-left: auto; color: white; background: red; border: none; padding: 5px 10px; cursor: pointer;">Xóa</button>
+                    `;
+                    taskList.appendChild(taskDiv);
+
+                    document.getElementById(`check-${task.id}`).addEventListener('change', () => toggleComplete(task.id, task.is_completed));
+                    document.getElementById(`del-${task.id}`).addEventListener('click', () => deleteTask(task.id));
+                });
+            });
+        }
+
+        // --- THÊM, SỬA, XÓA ---
+        document.getElementById('btnAdd').addEventListener('click', async () => {
+            const title = document.getElementById('taskTitle').value;
+            const priority = document.getElementById('taskPriority').value;
+            const category = document.getElementById('taskCategory').value;
+            const deadline = document.getElementById('taskDeadline').value;
+
+            if (!title) return alert("Vui lòng nhập tên công việc!");
+
+            await addDoc(collection(db, "tasks"), {
+                title: title,
+                priority: priority,
+                category: category,
+                deadline: deadline,
+                is_completed: false,
+                is_notified: false,
+                uid: currentUser.uid // Gắn thẻ sở hữu cho công việc này
+            });
+
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskDeadline').value = '';
+        });
+
+        async function toggleComplete(id, currentStatus) {
+            await updateDoc(doc(db, "tasks", id), { is_completed: !currentStatus });
+        }
+
+        async function deleteTask(id) {
+            await deleteDoc(doc(db, "tasks", id));
+        }
+
+        // --- KIỂM TRA NHẮC NHỞ ---
+        function checkDeadlines() {
+            if (!currentUser) return; // Không kiểm tra nếu chưa đăng nhập
+
+            const now = new Date();
+            tasksArray.forEach(async (task) => {
+                if (task.deadline && !task.is_completed && !task.is_notified) {
+                    const deadlineTime = new Date(task.deadline);
+                    if (now >= deadlineTime) {
+                        showNotification(task.title);
+                        await updateDoc(doc(db, "tasks", task.id), { is_notified: true });
+                    }
+                }
+            });
+        }
+
+        function showNotification(taskTitle) {
+            // 1. Hiển thị Popup giữa màn hình ứng dụng
+            document.getElementById('popupTaskName').innerText = taskTitle;
+            document.getElementById('alarmPopup').style.display = 'flex'; // Đổi từ none thành flex để hiện
+
+            // Lệnh phát âm thanh
+            const audio = document.getElementById('alarmSound');
+            // Dùng .catch để tránh lỗi sập web nếu trình duyệt quá khắt khe chặn âm thanh
+            audio.play().catch(error => console.log("Trình duyệt chặn tự động phát:", error));
+
+            // 2. Vẫn giữ chức năng đẩy thông báo hệ thống (Push Notification) nếu trình duyệt hỗ trợ
+            if (Notification.permission === "granted") {
+                new Notification("⏰ Đến giờ rồi!", { body: "Công việc: " + taskTitle });
+            }
+        }
+
+        // Hàm để tắt Popup khi bấm nút "Đã hiểu"
+        window.closePopup = function() {
+            document.getElementById('alarmPopup').style.display = 'none';
+
+            // Tắt âm thanh khi người dùng bấm "Đã hiểu"
+            const audio = document.getElementById('alarmSound');
+            audio.pause();
+            audio.currentTime = 0; // Trả âm thanh về vạch xuất phát cho lần kêu sau
+        }
+
+        setInterval(checkDeadlines, 10000);
+
+        // --- THÊM ĐOẠN CODE NÀY XUỐNG CUỐI CÙNG ---
+        async function getAndSaveToken() {
+            try {
+                const swRegistration = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+                const currentToken = await getToken(messaging, { 
+                    vapidKey: 'BKQdDYyG9y_O6nf1VWlQGe1eYWxG2ROjA5ebH4f1GOKyJZ4DM8p00LEgYW5BXqq-FvF4w_0NVX5FLhFa-r5ViGM', 
+                    serviceWorkerRegistration: swRegistration
+                });
+                
+                if (currentToken) {
+                    alert("Thành công! Máy này đã sinh Token:\n" + currentToken.substring(0, 15) + "...");
+                    document.getElementById('btnEnablePush').style.display = 'none'; // Ẩn nút đi
+                    
+                    // THÊM DÒNG NÀY VÀO
+await setDoc(doc(db, "users", currentUser.uid), { fcmToken: currentToken }, { merge: true });
+                }
+            } catch (err) {
+                alert('Chi tiết lỗi khi lấy token: ' + err.message);
+            }
+        }
+
+        // Sự kiện khi người dùng tự tay bấm nút
+        document.getElementById('btnEnablePush').addEventListener('click', async () => {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                getAndSaveToken();
+            } else {
+                alert("Bạn đã từ chối cấp quyền! Hãy xóa app ngoài màn hình chính, xóa lịch sử Safari và cài lại.");
+            }
+        });
+    </script>
+</body>
+</html>
